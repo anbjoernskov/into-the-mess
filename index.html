@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self' blob:; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0a0f17">
 <meta name="color-scheme" content="dark">
@@ -133,6 +133,7 @@ dialog button.main { background: var(--accent); color: #101722; }
 
 <script>
 'use strict';
+const SOURCE = document.currentScript.textContent;
 /* ---------- Sudoku-logik ---------- */
 const ALL = 511, LEVELS = ['Let', 'Mellem', 'Svær', 'Ekspert'];
 const bits = m => { let n = 0; while (m) { m &= m - 1; n++; } return n; };
@@ -275,12 +276,52 @@ async function generate(level, budget = 6000) {
   const end = performance.now() + budget;
   let best = null;
   do {
+    if (level === HARD && spare) return takeSpare();
     const p = makePuzzle(level);
     if (!best || Math.abs(p.level - level) < Math.abs(best.level - level)) best = p;
     if (best.level === level) break;
     await new Promise(r => setTimeout(r));
   } while (performance.now() < end);
   return best;
+}
+
+/* ---------- Næste svære plade, lavet på forhånd ---------- */
+const HARD = 2, SPARE_KEY = 'sudoku-naeste';
+let spare = null, worker = null;
+function loadSpare() {
+  try {
+    const t = localStorage.getItem(SPARE_KEY);
+    if (!/^\d{81}$/.test(t)) return;
+    const given = [...t].map(Number), sol = solve(given, 2);
+    if (sol.count === 1 && rate(given) === HARD) spare = { given, solution: sol.grid, level: HARD };
+  } catch { /* blokeret: pladen laves igen */ }
+}
+function takeSpare() {
+  const p = spare;
+  spare = null;
+  try { localStorage.removeItem(SPARE_KEY); } catch { /* blokeret */ }
+  return p;
+}
+/* Kører sudoku-logikken fra toppen af dette script i en separat tråd. Fejler det, laves pladen bare ved tryk på Nyt. */
+function prepareSpare() {
+  if (spare || worker) return;
+  const stop = () => { if (worker) worker.terminate(); worker = null; };
+  try {
+    const logic = SOURCE.slice(SOURCE.indexOf('/* ---------- Sudoku-logik'), SOURCE.indexOf('/* ---------- Næste svære'));
+    const url = URL.createObjectURL(new Blob([logic, `
+      const HARD = ${HARD}, end = Date.now() + 60000;
+      let p;
+      do p = makePuzzle(HARD); while (p.level !== HARD && Date.now() < end);
+      postMessage(p);`], { type: 'text/javascript' }));
+    worker = new Worker(url);
+    worker.onerror = e => { e.preventDefault(); stop(); };
+    worker.onmessage = e => {
+      stop(); URL.revokeObjectURL(url);
+      if (e.data.level !== HARD) return;
+      spare = e.data;
+      try { localStorage.setItem(SPARE_KEY, spare.given.join('')); } catch { /* beholdes i hukommelsen */ }
+    };
+  } catch { stop(); }
 }
 
 /* ---------- Spiltilstand ---------- */
@@ -392,7 +433,7 @@ async function newGame(level) {
   const p = await generate(level);
   S = { ...p, vals: p.given.slice(), notes: Array(81).fill(0), time: 0, won: false, replay: false, undo: [] };
   wrong.clear(); busy = false; document.body.classList.remove('busy');
-  render(); save();
+  render(); save(); prepareSpare();
   if (p.level !== level) toast(`Fandt ikke en plade på niveau ${LEVELS[level]} i tide. Denne er ${LEVELS[p.level]}.`);
 }
 function changeLevel(step) {
@@ -576,7 +617,8 @@ if (location.protocol.startsWith('http')) {
 }
 
 (async () => {
-  if (load()) { render(); save(); } else await newGame(0);
+  loadSpare();
+  if (load()) { render(); save(); prepareSpare(); } else await newGame(0);
   if (!storageOk) toast(hashOk ? 'Chrome gemmer kun spillet i denne fane. Lad fanen være åben.' : 'Spillet kan ikke gemmes her. Lad fanen være åben.', 7000);
 })();
 </script>

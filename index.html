@@ -47,13 +47,14 @@ header button:disabled { opacity: .2; }
 .disc, .key { isolation: isolate; transition: color .15s; }
 .disc { position: relative; }
 .disc::before, .disc::after, .key::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--round); transform: scale(0); opacity: 0;
-  transition: transform var(--out), opacity var(--out), background-color .18s; }
+  transition: transform var(--out), opacity var(--out), background-color .18s, border-radius .18s; }
 .disc::before { background: var(--given-bg); }
-.disc::after { background: var(--accent-dark); }
+.disc::after { background: var(--accent-dark); border-radius: 50%; }        /* noter: cirkel */
+.num .disc::after { border-radius: var(--round); }                        /* tal: afrundet firkant */
 .key::before { inset: -1px; background: var(--accent); }
 .given .disc::after { background: var(--accent-mid); }
 .wrong .disc::after { background: var(--bad); }
-.given .disc::before, .hl .disc::after, .wrong .disc::after, .key.sel::before { transform: none; opacity: 1; transition: transform var(--in), opacity .1s, background-color .18s; }
+.given .disc::before, .hl .disc::after, .wrong .disc::after, .key.sel::before { transform: none; opacity: 1; transition: transform var(--in), opacity .1s, background-color .18s, border-radius .18s; }
 .given .disc { color: var(--given); }
 .hl.given .disc { color: #0b111a; }
 .notes { display: grid; justify-items: center; font-size: calc(var(--cell) * .29); font-weight: 500; line-height: 1; color: #c8d2e0; }
@@ -395,7 +396,7 @@ function render() {
   cells.forEach((el, c) => {
     const v = S.vals[c], n = S.notes[c];
     const hl = sel && (v === sel || !v && n >> sel - 1 & 1);
-    el.className = 'cell' + (S.given[c] ? ' given' : '') + (hl ? ' hl' : '') + (wrong.has(c) ? ' wrong' : '');
+    el.className = 'cell' + (v ? ' num' : '') + (S.given[c] ? ' given' : '') + (hl ? ' hl' : '') + (wrong.has(c) ? ' wrong' : '');
     let inner = v || '', list = [];
     if (!v && n) {
       for (let d = 1; d <= 9; d++) if (n >> d - 1 & 1) list.push(d);

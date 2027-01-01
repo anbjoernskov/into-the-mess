@@ -22,7 +22,7 @@
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; background: var(--bg); color: #e6e6e6; overflow: hidden; }
 body {
-  height: 100dvh; display: flex; flex-direction: column; align-items: center;
+  height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px;
   padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   font-family: Montserrat, "Google Sans", Roboto, system-ui, sans-serif;
   user-select: none; -webkit-user-select: none; touch-action: manipulation;
@@ -42,7 +42,7 @@ header { width: 100%; max-width: 600px; flex: none; display: grid; grid-template
 #best { justify-self: end; width: 48px; height: 48px; display: grid; place-items: center; color: var(--accent); }
 #best svg { width: 22px; height: 22px; }
 
-#stage { flex: 1 1 0; min-height: 0; display: grid; place-items: center; }
+#stage { flex: none; }
 #board { width: var(--board); height: var(--board); flex: none; display: grid; grid-template: repeat(9, 1fr) / repeat(9, 1fr); transition: opacity .2s; }
 .busy #board { opacity: .25; }
 .cell { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; border: 0 solid var(--line); }
@@ -79,7 +79,7 @@ header { width: 100%; max-width: 600px; flex: none; display: grid; grid-template
 .key.sel, .key.sel small { color: #0b111a; }
 .key:active, footer button:active { transform: scale(.93); }
 
-footer { width: var(--width); display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex: none; padding: 10px 0 8px; }
+footer { width: var(--width); display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex: none; padding: 0 0 8px; }
 footer button { height: 54px; color: #b6c3d6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; border-radius: 14px; transition: background-color .2s ease-out, color .2s, transform .12s ease-out; }
 footer svg { width: 24px; height: 24px; }
 #pencil { touch-action: none; }

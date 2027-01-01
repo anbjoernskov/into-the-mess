@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a1a">
+<meta name="color-scheme" content="dark">
+<title>Sudoku</title>
+<style>
+:root {
+  --bg: #1a1a1a; --given-bg: #2e2e2e; --given: #a9a9a9; --own: #fff;
+  --gold: #a39460; --gold-mid: #8f8256; --gold-dark: #5f5535; --dim: #a0a0a0;
+  --bad: #c0392b;
+  --board: min(100vw - 12px, 56dvh, 600px);
+  --cell: calc(var(--board) / 9);
+}
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: var(--bg); color: #e6e6e6; overflow: hidden; }
+body {
+  height: 100dvh; display: flex; flex-direction: column; align-items: center;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  font-family: Montserrat, "Google Sans", Roboto, system-ui, sans-serif;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
+}
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
+svg { width: 28px; height: 28px; fill: currentColor; display: block; }
+
+header { width: var(--board); display: flex; align-items: center; justify-content: space-between; flex: none; padding: 4px 0; }
+header button { width: 48px; height: 48px; display: grid; place-items: center; }
+header button:disabled { opacity: .2; }
+#level { font-size: 16px; text-align: center; }
+#time { font-size: 13px; text-align: center; color: var(--dim); margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+#board { width: var(--board); height: var(--board); flex: none; display: grid; grid-template: repeat(9, 1fr) / repeat(9, 1fr); transition: opacity .2s; }
+.busy #board { opacity: .25; }
+.cell { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; border: 0 solid #292929; border-width: 0 1px 1px 0; }
+.cell:nth-child(9n) { border-right: 0; }
+.cell:nth-child(n+73) { border-bottom: 0; }
+.cell:nth-child(9n+3), .cell:nth-child(9n+6) { border-right-color: var(--gold); }
+.cell:nth-child(n+19):nth-child(-n+27), .cell:nth-child(n+46):nth-child(-n+54) { border-bottom-color: var(--gold); }
+.disc { width: calc(var(--cell) * .88); height: calc(var(--cell) * .88); border-radius: 50%; display: grid; place-items: center;
+  font-size: calc(var(--cell) * .58); font-weight: 500; line-height: 1; color: var(--own); }
+.given .disc { background: var(--given-bg); color: var(--given); }
+.hl .disc { background: var(--gold-dark); }
+.hl.given .disc { background: var(--gold-mid); color: #111; }
+.wrong .disc { background: var(--bad); color: #fff; }
+.notes { display: grid; justify-items: center; font-size: calc(var(--cell) * .29); font-weight: 500; line-height: 1; color: #cfcfcf; }
+.notes.small { font-size: calc(var(--cell) * .25); }
+.notes div { display: flex; }
+.notes i { font-style: normal; width: .82em; text-align: center; }
+.notes .on { color: #fff; font-weight: 800; }
+
+#pad { flex: 1 1 0; min-height: 0; width: var(--board); display: grid; grid-template: repeat(2, auto) / repeat(5, auto); justify-content: space-between; align-content: center; row-gap: 12px; }
+.key { --k: min(calc(var(--board) / 5.9), 11dvh, 84px); width: var(--k); height: var(--k); border: 1px solid #4a4a4a; border-radius: 50%; position: relative; display: grid; place-items: center;
+  font-size: calc(var(--k) * .5); font-weight: 700; line-height: 1; }
+.key small { position: absolute; bottom: 9%; font-size: calc(var(--k) * .2); font-weight: 500; }
+.key.done { opacity: .4; }
+.key.sel { background: var(--gold); border-color: var(--gold); color: #1a1a1a; opacity: 1; }
+
+footer { width: var(--board); display: flex; justify-content: space-between; align-items: center; flex: none; padding: 6px 0 14px; }
+footer button { height: 52px; min-width: 52px; display: grid; place-items: center; border-radius: 26px; }
+#pencil { width: 88px; touch-action: none; }
+#pencil[aria-pressed=true] { background: var(--gold); color: #1a1a1a; }
+#auto { font-size: 15px; font-weight: 700; }
+#undo:disabled { opacity: .3; }
+
+#toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: 88vw; background: #ececec; color: #1a1a1a; border-radius: 20px; padding: 10px 18px; font-size: 14px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast.show { opacity: 1; }
+dialog { margin: auto; border: 0; border-radius: 20px; background: #2b2b2b; color: #eee; padding: 22px; width: min(320px, 86vw); }
+dialog::backdrop { background: #000a; }
+dialog p { font-size: 17px; line-height: 1.4; margin-bottom: 16px; }
+dialog button { display: block; width: 100%; min-height: 48px; border-radius: 24px; font-weight: 600; }
+dialog button.main { background: var(--gold); color: #1a1a1a; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <button id="prev" aria-label="Lettere niveau"><svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
+  <div><div id="level"></div><div id="time"></div></div>
+  <button id="next" aria-label="Sværere niveau"><svg viewBox="0 0 24 24"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
+</header>
+<main id="board"></main>
+<section id="pad" aria-label="Tal"></section>
+<footer>
+  <button id="restart" aria-label="Start forfra eller nyt spil"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button>
+  <button id="check" aria-label="Tjek for fejl"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></button>
+  <button id="pencil" aria-label="Noter" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg></button>
+  <button id="auto" aria-label="Udfyld alle noter">Auto</button>
+  <button id="undo" aria-label="Fortryd"><svg viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62A8 8 0 0 1 20.1 16l2.37-.78A10.5 10.5 0 0 0 12.5 8z"/></svg></button>
+</footer>
+<div id="toast" role="status"></div>
+<dialog id="dlg"><p></p><div></div></dialog>
+
+<script>
+'use strict';
+/* ---------- Sudoku-logik ---------- */
+const ALL = 511, LEVELS = ['Let', 'Mellem', 'Svær', 'Ekspert'];
+const bits = m => { let n = 0; while (m) { m &= m - 1; n++; } return n; };
+const digit = m => 32 - Math.clz32(m);               // tallet for en maske med én bit
+const UNITS = [];
+for (let i = 0; i < 9; i++) {
+  UNITS.push([...Array(9).keys()].map(k => i * 9 + k));
+}
+for (let i = 0; i < 9; i++) UNITS.push([...Array(9).keys()].map(k => k * 9 + i));
+for (let i = 0; i < 9; i++) UNITS.push([...Array(9).keys()].map(k => (i / 3 | 0) * 27 + i % 3 * 3 + (k / 3 | 0) * 9 + k % 3));
+const PEERS = [...Array(81).keys()].map(c => [...new Set(UNITS.filter(u => u.includes(c)).flat())].filter(x => x !== c));
+
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+function candidates(g, c) {
+  let m = ALL;
+  for (const p of PEERS[c]) if (g[p]) m &= ~(1 << g[p] - 1);
+  return m;
+}
+/* Finder op til `limit` løsninger. Returnerer { count, grid } med den første. */
+function solve(grid, limit, random) {
+  const g = grid.slice(), R = Array(9).fill(ALL), C = Array(9).fill(ALL), B = Array(9).fill(ALL);
+  const box = c => (c / 27 | 0) * 3 + (c % 9 / 3 | 0);
+  let count = 0, first = null;
+  for (let c = 0; c < 81; c++) if (g[c]) {
+    const b = 1 << g[c] - 1, r = c / 9 | 0;
+    if (!(R[r] & C[c % 9] & B[box(c)] & b)) return { count: 0, grid: null };
+    R[r] ^= b; C[c % 9] ^= b; B[box(c)] ^= b;
+  }
+  (function rec() {
+    let best = -1, mask = 0, n = 10;
+    for (let c = 0; c < 81 && n > 1; c++) if (!g[c]) {
+      const m = R[c / 9 | 0] & C[c % 9] & B[box(c)], k = bits(m);
+      if (k < n) { n = k; best = c; mask = m; }
+    }
+    if (best < 0) { count++; first = first || g.slice(); return; }
+    let ds = [];
+    for (; mask; mask &= mask - 1) ds.push(mask & -mask);
+    if (random) shuffle(ds);
+    const r = best / 9 | 0, k = best % 9, x = box(best);
+    for (const b of ds) {
+      g[best] = digit(b); R[r] ^= b; C[k] ^= b; B[x] ^= b;
+      rec();
+      g[best] = 0; R[r] ^= b; C[k] ^= b; B[x] ^= b;
+      if (count >= limit) return;
+    }
+  })();
+  return { count, grid: first };
+}
+function combos(a, k) {
+  const out = [], pick = [];
+  (function rec(i) {
+    if (pick.length === k) { out.push(pick.slice()); return; }
+    for (; i < a.length; i++) { pick.push(a[i]); rec(i + 1); pick.pop(); }
+  })(0);
+  return out;
+}
+/* Sværhedsgrad 0-3 ud fra den sværeste nødvendige teknik. */
+function rate(grid) {
+  const g = grid.slice(), cand = g.map((v, c) => v ? 0 : candidates(g, c));
+  let left = g.filter(v => !v).length, tier = 0;
+  const put = (c, b) => { g[c] = digit(b); cand[c] = 0; left--; for (const p of PEERS[c]) cand[p] &= ~b; };
+  const strip = (cells, m) => { let hit = false; for (const c of cells) if (cand[c] & m) { cand[c] &= ~m; hit = true; } return hit; };
+  const singles = () => {
+    for (let c = 0; c < 81; c++) if (!g[c] && bits(cand[c]) === 1) { put(c, cand[c]); return true; }
+    for (const u of UNITS) for (let b = 1; b < ALL; b <<= 1) {
+      const s = u.filter(c => cand[c] & b);
+      if (s.length === 1) { put(s[0], b); return true; }
+    }
+    return false;
+  };
+  const locked = () => {
+    for (const u of UNITS) for (let b = 1; b < ALL; b <<= 1) {
+      const s = u.filter(c => cand[c] & b);
+      if (s.length < 2 || s.length > 3) continue;
+      for (const w of UNITS) if (w !== u && s.every(c => w.includes(c)) && strip(w.filter(c => !s.includes(c)), b)) return true;
+    }
+    return false;
+  };
+  const subsets = k => {
+    for (const u of UNITS) {
+      const open = u.filter(c => !g[c]);
+      for (const s of combos(open.filter(c => bits(cand[c]) <= k), k)) {
+        const m = s.reduce((a, c) => a | cand[c], 0);
+        if (bits(m) === k && strip(open.filter(c => !s.includes(c)), m)) return true;
+      }
+      const ds = [];
+      for (let b = 1; b < ALL; b <<= 1) { const n = open.filter(c => cand[c] & b).length; if (n && n <= k) ds.push(b); }
+      for (const d of combos(ds, k)) {
+        const m = d.reduce((a, b) => a | b, 0), s = open.filter(c => cand[c] & m);
+        if (s.length === k && strip(s, ALL & ~m)) return true;
+      }
+    }
+    return false;
+  };
+  const xwing = () => {
+    for (let b = 1; b < ALL; b <<= 1) for (const rows of [true, false]) {
+      const base = rows ? 0 : 9, cover = 9 - base, pos = c => rows ? c % 9 : c / 9 | 0;
+      const two = UNITS.slice(base, base + 9).map(u => u.filter(c => cand[c] & b)).filter(s => s.length === 2);
+      for (const [s, t] of combos(two, 2)) if (pos(s[0]) === pos(t[0]) && pos(s[1]) === pos(t[1])) {
+        const keep = [...s, ...t];
+        if (strip([...UNITS[cover + pos(s[0])], ...UNITS[cover + pos(s[1])]].filter(c => !keep.includes(c)), b)) return true;
+      }
+    }
+    return false;
+  };
+  while (left) {
+    if (singles()) continue;
+    if (locked() || subsets(2)) { tier = Math.max(tier, 1); continue; }
+    if (subsets(3) || xwing()) { tier = 2; continue; }
+    return 3;
+  }
+  return tier;
+}
+function makePuzzle(level) {
+  const solution = solve(Array(81).fill(0), 1, true).grid, g = solution.slice();
+  const floor = level ? 0 : 36;
+  let clues = 81;
+  for (const c of shuffle([...Array(81).keys()])) {
+    if (clues <= floor) break;
+    const v = g[c];
+    g[c] = 0;
+    if (solve(g, 2).count === 1) clues--; else g[c] = v;
+  }
+  let got = rate(g);
+  // For svær: læg tal tilbage ét ad gangen. Løsningen forbliver entydig.
+  if (got > level) for (const c of shuffle([...Array(81).keys()].filter(c => !g[c]))) {
+    g[c] = solution[c];
+    const t = rate(g);
+    if (t < level) { g[c] = 0; continue; }
+    got = t; clues++;
+    if (got === level || clues >= 32) break;
+  }
+  return { given: g, solution, level: got };
+}
+/* Prøver én plade ad gangen, så skærmen ikke fryser. */
+async function generate(level, budget = 6000) {
+  const end = performance.now() + budget;
+  let best = null;
+  do {
+    const p = makePuzzle(level);
+    if (!best || Math.abs(p.level - level) < Math.abs(best.level - level)) best = p;
+    if (best.level === level) break;
+    await new Promise(r => setTimeout(r));
+  } while (performance.now() < end);
+  return best;
+}
+
+/* ---------- Spiltilstand ---------- */
+let S = null;            // { given, solution, level, vals, notes, time, won, undo }
+let sel = 1;             // valgt tal; 0 = slet
+let noteMode = false, busy = false, wrong = new Set();
+const $ = id => document.getElementById(id);
+
+const packNotes = n => n.map(m => m.toString(36).padStart(2, '0')).join('');
+const unpackNotes = s => s.match(/../g).map(x => parseInt(x, 36));
+const pack = () => S.vals.join('') + packNotes(S.notes);
+
+function unpackInto(s) {
+  S.vals = [...s.slice(0, 81)].map(Number);
+  S.notes = unpackNotes(s.slice(81));
+}
+function remember() { S.undo.push(pack()); if (S.undo.length > 300) S.undo.shift(); }
+
+const KEY = 'sudoku-spil';
+let storageOk = true, hashOk = true;
+function save() {
+  if (!S) return;
+  const head = [1, Date.now(), S.level, S.time, S.won ? 1 : 0, S.given.join(''), pack()].join('.');
+  try { localStorage.setItem(KEY, head + '.' + S.undo.join(',')); storageOk = true; } catch { storageOk = false; }
+  try { history.replaceState(null, '', '#' + head); hashOk = true; } catch { hashOk = false; }
+}
+function parseSave(s) {
+  const p = (s || '').split('.'), state = /^[0-9]{81}[0-9a-z]{162}$/;
+  if (p[0] !== '1' || !/^[0-3]$/.test(p[2]) || !/^\d+$/.test(p[1]) || !/^\d+$/.test(p[3]) || !/^\d{81}$/.test(p[5]) || !state.test(p[6])) return null;
+  const given = [...p[5]].map(Number), sol = solve(given, 2);
+  const fits = x => state.test(x) && given.every((v, i) => !v || v === +x[i]) && unpackNotes(x.slice(81)).every(m => m <= ALL);
+  if (sol.count !== 1 || !fits(p[6])) return null;
+  return { at: +p[1], data: p[6], game: { given, solution: sol.grid, level: +p[2], time: +p[3], won: p[4] === '1', undo: (p[7] || '').split(',').filter(fits) } };
+}
+function load() {
+  let a = null;
+  try { a = parseSave(localStorage.getItem(KEY)); } catch { storageOk = false; }
+  const b = parseSave(location.hash.slice(1));
+  const s = a && b ? (b.at > a.at ? b : a) : a || b;
+  if (!s) return false;
+  S = s.game;
+  unpackInto(s.data);
+  return true;
+}
+
+/* ---------- Handlinger ---------- */
+const started = () => S && !S.won && S.undo.length > 0 || S && !S.won && pack() !== S.given.join('') + '00'.repeat(81);
+const remaining = d => 9 - S.vals.filter(v => v === d).length;
+
+function tapCell(c) {
+  if (busy || !S) return;
+  const v = S.vals[c];
+  if (S.given[c] || S.won) { if (v) sel = v; return render(); }
+  if (sel === 0) {
+    if (!v && !S.notes[c]) return;
+    remember(); S.vals[c] = 0; S.notes[c] = 0;
+  } else if (v && v !== sel) {
+    sel = v; return render();
+  } else if (v) {
+    remember(); S.vals[c] = 0;
+  } else if (noteMode) {
+    remember(); S.notes[c] ^= 1 << sel - 1;
+  } else {
+    remember(); S.vals[c] = sel; S.notes[c] = 0;
+    for (const p of PEERS[c]) S.notes[p] &= ~(1 << sel - 1);
+  }
+  wrong.delete(c);
+  const full = S.vals.every(Boolean);
+  if (full && S.vals.every((x, i) => x === S.solution[i])) S.won = true;
+  render(); save();
+  if (S.won) ask(`Løst! ${LEVELS[S.level]} på ${clock(S.time)}.`, [['Nyt spil', () => newGame(S.level)], ['Luk']]);
+  else if (full) toast('Pladen er fuld, men noget er forkert. Brug fluebenet.');
+}
+function autoNotes() {
+  if (busy || !S || S.won) return;
+  const notes = S.vals.map((v, c) => v ? 0 : candidates(S.vals, c));
+  if (notes.every((m, c) => m === S.notes[c])) return toast('Noterne er allerede udfyldt');
+  remember(); S.notes = notes;
+  render(); save();
+}
+function undo() {
+  if (busy || !S || S.won || !S.undo.length) return;
+  unpackInto(S.undo.pop()); wrong.clear();
+  render(); save();
+}
+function check() {
+  if (busy || !S) return;
+  wrong = new Set(S.vals.flatMap((v, c) => v && v !== S.solution[c] ? [c] : []));
+  render();
+  toast(wrong.size ? (wrong.size === 1 ? '1 tal er forkert' : wrong.size + ' tal er forkerte') : 'Ingen fejl');
+}
+function restart() {
+  S.vals = S.given.slice(); S.notes = Array(81).fill(0); S.undo = []; S.time = 0; S.won = false;
+  wrong.clear(); render(); save();
+}
+async function newGame(level) {
+  if (busy) return;
+  busy = true; document.body.classList.add('busy');
+  $('level').textContent = LEVELS[level]; $('time').textContent = 'Laver spil …';
+  await new Promise(r => setTimeout(r, 30));
+  const p = await generate(level);
+  S = { ...p, vals: p.given.slice(), notes: Array(81).fill(0), time: 0, won: false, undo: [] };
+  wrong.clear(); busy = false; document.body.classList.remove('busy');
+  render(); save();
+  if (p.level !== level) toast(`Fandt ikke en plade på niveau ${LEVELS[level]} i tide. Denne er ${LEVELS[p.level]}.`);
+}
+function changeLevel(step) {
+  if (busy || !S) return;
+  const l = S.level + step;
+  if (!LEVELS[l]) return;
+  if (started()) ask(`Start et nyt spil på niveau ${LEVELS[l]}? Det nuværende spil går tabt.`, [['Nyt spil', () => newGame(l)], ['Annuller']]);
+  else newGame(l);
+}
+
+/* ---------- Visning ---------- */
+const clock = s => (s >= 3600 ? (s / 3600 | 0) + ':' + String((s / 60 | 0) % 60).padStart(2, '0') : (s / 60 | 0)) + ':' + String(s % 60).padStart(2, '0');
+
+const cells = [...Array(81).keys()].map(c => {
+  const b = document.createElement('button');
+  b.onclick = () => tapCell(c);
+  $('board').append(b);
+  return b;
+});
+const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map(d => {
+  const b = document.createElement('button');
+  b.onclick = () => select(d);
+  $('pad').append(b);
+  return [d, b];
+});
+function select(d) { sel = d; render(); }
+
+/* Noter står samlet i rækker: antal noter -> tal pr. række. */
+const NOTE_ROWS = [[], [1], [2], [1, 2], [2, 2], [3, 2], [3, 3], [1, 3, 3], [2, 3, 3], [3, 3, 3]];
+
+function render() {
+  if (!S) return;
+  cells.forEach((el, c) => {
+    const v = S.vals[c], n = S.notes[c];
+    const hl = sel && (v === sel || !v && n >> sel - 1 & 1);
+    el.className = 'cell' + (S.given[c] ? ' given' : '') + (hl ? ' hl' : '') + (wrong.has(c) ? ' wrong' : '');
+    let inner = v || '', list = [];
+    if (!v && n) {
+      for (let d = 1; d <= 9; d++) if (n >> d - 1 & 1) list.push(d);
+      const rows = NOTE_ROWS[list.length], rest = list.slice();
+      inner = `<div class="notes${rows.length > 2 ? ' small' : ''}">` + rows.map(k =>
+        '<div>' + rest.splice(0, k).map(d => `<i${d === sel ? ' class="on"' : ''}>${d}</i>`).join('') + '</div>').join('') + '</div>';
+    }
+    el.innerHTML = `<div class="disc">${inner}</div>`;
+    el.setAttribute('aria-label', `Række ${(c / 9 | 0) + 1}, kolonne ${c % 9 + 1}: ` + (v ? v + (wrong.has(c) ? ', forkert' : '') : list.length ? 'noter ' + list.join(' ') : 'tom'));
+  });
+  for (const [d, el] of keys) {
+    const r = d ? remaining(d) : 0;
+    el.className = 'key' + (d === sel ? ' sel' : '') + (d && r <= 0 ? ' done' : '');
+    el.innerHTML = (d || 'X') + (r > 0 ? `<small>${r}</small>` : '');
+    el.setAttribute('aria-label', d ? `${d}, ${Math.max(r, 0)} mangler` : 'Slet');
+    el.setAttribute('aria-pressed', d === sel);
+  }
+  $('pencil').setAttribute('aria-pressed', noteMode);
+  $('undo').disabled = !S.undo.length || S.won;
+  $('level').textContent = LEVELS[S.level];
+  $('time').textContent = clock(S.time);
+  $('prev').disabled = S.level === 0;
+  $('next').disabled = S.level === 3;
+}
+let toastTimer;
+function toast(t, ms = 2500) {
+  $('toast').textContent = t; $('toast').classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), ms);
+}
+function ask(text, options) {
+  const d = $('dlg');
+  if (d.open) return;
+  d.firstElementChild.textContent = text;
+  d.lastElementChild.replaceChildren(...options.map(([label, fn], i) => {
+    const b = document.createElement('button');
+    b.textContent = label; if (!i) b.className = 'main';
+    b.onclick = () => { d.close(); if (fn) fn(); };
+    return b;
+  }));
+  d.showModal();
+}
+
+/* ---------- Knapper og tastatur ---------- */
+function toggleNotes() { noteMode = !noteMode; render(); }
+$('prev').onclick = () => changeLevel(-1);
+$('next').onclick = () => changeLevel(1);
+$('check').onclick = check;
+$('undo').onclick = undo;
+$('auto').onclick = autoNotes;
+$('restart').onclick = () => { if (!busy && S) ask('Hvad vil du?', [['Nyt spil', () => newGame(S.level)], ['Start denne forfra', restart], ['Annuller']]); };
+
+let holdTimer, held = false;
+const endHold = () => clearTimeout(holdTimer);
+$('pencil').onpointerdown = () => { held = false; endHold(); holdTimer = setTimeout(() => { held = true; autoNotes(); }, 500); };
+$('pencil').onpointerup = $('pencil').onpointercancel = $('pencil').onpointerleave = endHold;
+$('pencil').oncontextmenu = e => e.preventDefault();
+$('pencil').onclick = () => { if (held) held = false; else toggleNotes(); };
+
+addEventListener('keydown', e => {
+  if ($('dlg').open || e.altKey) return;
+  const k = e.key.toLowerCase();
+  if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); undo(); } return; }
+  const move = { arrowup: -9, arrowdown: 9, arrowleft: -1, arrowright: 1 }[k];
+  if (move) {
+    e.preventDefault();
+    const at = cells.indexOf(document.activeElement);
+    cells[at < 0 ? 0 : (at + move + 81) % 81].focus();
+  } else if (/^[0-9]$/.test(k)) select(+k);
+  else if (k === 'x' || k === 'delete' || k === 'backspace') select(0);
+  else if (k === 'n') toggleNotes();
+  else if (k === 'a') autoNotes();
+  else if (k === 'u') undo();
+});
+
+setInterval(() => {
+  if (!S || busy || S.won || document.hidden || $('dlg').open) return;
+  S.time++;
+  $('time').textContent = clock(S.time);
+  if (S.time % 10 === 0) save();
+}, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+addEventListener('pagehide', save);
+
+(async () => {
+  if (load()) { render(); save(); } else await newGame(0);
+  if (!storageOk) toast(hashOk ? 'Chrome gemmer kun spillet i denne fane. Lad fanen være åben.' : 'Spillet kan ikke gemmes her. Lad fanen være åben.', 7000);
+})();
+</script>
+</body>
+</html>

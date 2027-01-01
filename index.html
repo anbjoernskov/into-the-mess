@@ -14,9 +14,9 @@
   --bad: #c0392b; --round: 28%;
   --in: .28s cubic-bezier(.34, 1.56, .64, 1); --out: .18s ease-in;
   --safe: calc(env(safe-area-inset-top, 0px) + env(safe-area-inset-bottom, 0px));
-  --key-h: clamp(44px, 7.4dvh, 62px);
   --width: min(100vw - 28px, 560px);
-  --board: min(100vw - 24px, 100dvh - 2 * var(--key-h) - 164px - var(--safe), 600px);
+  --key: max(44px, min((var(--width) - 32px) / 5, 9.4dvh, 80px));
+  --board: min(100vw - 24px, 100dvh - 2 * var(--key) - 164px - var(--safe), 600px);
   --cell: calc(var(--board) / 9);
 }
 * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
@@ -29,7 +29,7 @@ body {
 }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 12px; }
-.key:focus-visible { border-radius: 16px; }
+.key:focus-visible { border-radius: 18px; }
 svg { width: 28px; height: 28px; fill: currentColor; display: block; }
 
 header { width: 100%; max-width: 600px; flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 8px 14px 0; }
@@ -70,9 +70,9 @@ header { width: 100%; max-width: 600px; flex: none; display: grid; grid-template
 .notes div { display: flex; }
 .notes i { font-style: normal; width: .82em; text-align: center; }
 
-#pad { flex: none; width: var(--width); display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
-.key { position: relative; height: var(--key-h); border-radius: 16px; background: var(--surface); display: grid; place-items: center; align-content: center;
-  font-size: calc(var(--key-h) * .46); font-weight: 500; line-height: 1; }
+#pad { flex: none; width: var(--width); display: grid; grid-template-columns: repeat(5, var(--key)); justify-content: center; gap: 8px; }
+.key { position: relative; height: var(--key); border-radius: 18px; background: var(--surface); display: grid; place-items: center; align-content: center;
+  font-size: calc(var(--key) * .43); font-weight: 500; line-height: 1; }
 .key small { margin-top: 2px; font-size: 11px; font-weight: 500; color: var(--dim); }
 .key svg { width: 1.05em; height: 1.05em; }
 .key.done { color: #5d6c83; }
@@ -349,14 +349,12 @@ function tapCell(c) {
     for (const p of PEERS[c]) S.notes[p] &= ~(1 << sel - 1);
   }
   wrong.delete(c);
-  const placed = S.vals[c] && S.vals[c] === S.solution[c];
   const full = S.vals.every(Boolean);
   if (full && S.vals.every((x, i) => x === S.solution[i])) S.won = true;
   render(); save();
   if (S.vals[c]) pop(c);
-  if (S.won) wave(c, [...Array(81).keys()]);
-  else if (placed) wave(c, UNITS.filter(u => u.includes(c) && u.every(x => S.vals[x] === S.solution[x])).flat());
   if (S.won) {
+    wave(c);
     const rank = S.replay ? 0 : addScore(S.level, S.time);
     const extra = S.replay ? ' Pladen var løst før, så tiden tæller ikke med.' : rank === 1 ? ' Ny rekord!' : rank ? ` Det er din ${rank}. bedste tid.` : '';
     const game = S;
@@ -466,10 +464,10 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)');
 function pop(c) {
   if (!calm.matches) cells[c].querySelector('.n').animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.34, 1.56, .64, 1)' });
 }
-/* En bølge fra felt c ud gennem `area`, når en række, kolonne, boks eller hele pladen er på plads. */
-function wave(c, area) {
+/* En bølge fra det sidste felt ud over pladen, når den er løst. */
+function wave(c) {
   if (calm.matches) return;
-  for (const x of new Set(area)) {
+  for (let x = 0; x < 81; x++) {
     const dist = Math.hypot((x / 9 | 0) - (c / 9 | 0), x % 9 - c % 9);
     cells[x].firstChild.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.22)', color: '#fff', offset: .4 }, { transform: 'scale(1)' }], { duration: 420, delay: 80 + dist * 45, easing: 'ease-in-out' });
   }

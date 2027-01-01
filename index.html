@@ -12,6 +12,7 @@
   --bg: #1a1a1a; --given-bg: #2e2e2e; --given: #a9a9a9; --own: #fff;
   --gold: #a39460; --gold-mid: #8f8256; --gold-dark: #5f5535; --dim: #a0a0a0;
   --bad: #c0392b;
+  --in: .28s cubic-bezier(.34, 1.56, .64, 1); --out: .18s ease-in;
   --board: min(100vw - 12px, 56dvh, 600px);
   --cell: calc(var(--board) / 9);
 }
@@ -42,10 +43,19 @@ header button:disabled { opacity: .2; }
 .cell:nth-child(n+19):nth-child(-n+27), .cell:nth-child(n+46):nth-child(-n+54) { border-bottom-color: var(--gold); }
 .disc { width: calc(var(--cell) * .88); height: calc(var(--cell) * .88); border-radius: 50%; display: grid; place-items: center;
   font-size: calc(var(--cell) * .58); font-weight: 500; line-height: 1; color: var(--own); }
-.given .disc { background: var(--given-bg); color: var(--given); }
-.hl .disc { background: var(--gold-dark); }
-.hl.given .disc { background: var(--gold-mid); color: #111; }
-.wrong .disc { background: var(--bad); color: #fff; }
+/* Cirklerne: ::before er den faste grå, ::after er highlight/fejl ovenpå. */
+.disc, .key { isolation: isolate; transition: color .15s; }
+.disc { position: relative; }
+.disc::before, .disc::after, .key::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; transform: scale(0); opacity: 0;
+  transition: transform var(--out), opacity var(--out), background-color .18s; }
+.disc::before { background: var(--given-bg); }
+.disc::after { background: var(--gold-dark); }
+.key::before { inset: -1px; background: var(--gold); }
+.given .disc::after { background: var(--gold-mid); }
+.wrong .disc::after { background: var(--bad); }
+.given .disc::before, .hl .disc::after, .wrong .disc::after, .key.sel::before { transform: none; opacity: 1; transition: transform var(--in), opacity .1s, background-color .18s; }
+.given .disc { color: var(--given); }
+.hl.given .disc { color: #111; }
 .notes { display: grid; justify-items: center; font-size: calc(var(--cell) * .29); font-weight: 500; line-height: 1; color: #cfcfcf; }
 .notes.small { font-size: calc(var(--cell) * .25); }
 .notes div { display: flex; }
@@ -57,10 +67,10 @@ header button:disabled { opacity: .2; }
   font-size: calc(var(--k) * .5); font-weight: 700; line-height: 1; }
 .key small { position: absolute; bottom: 9%; font-size: calc(var(--k) * .2); font-weight: 500; }
 .key.done { opacity: .4; }
-.key.sel { background: var(--gold); border-color: var(--gold); color: #1a1a1a; opacity: 1; }
+.key.sel { color: #1a1a1a; opacity: 1; }
 
 footer { width: var(--board); display: flex; justify-content: space-between; align-items: center; flex: none; padding: 6px 0 14px; }
-footer button { height: 52px; min-width: 52px; display: grid; place-items: center; border-radius: 26px; }
+footer button { height: 52px; min-width: 52px; display: grid; place-items: center; border-radius: 26px; transition: background-color .2s ease-out, color .2s; }
 #pencil { width: 88px; touch-action: none; }
 #pencil[aria-pressed=true] { background: var(--gold); color: #1a1a1a; }
 #auto { font-size: 15px; font-weight: 700; }
@@ -73,7 +83,7 @@ dialog::backdrop { background: #000a; }
 dialog p { font-size: 17px; line-height: 1.4; margin-bottom: 16px; }
 dialog button { display: block; width: 100%; min-height: 48px; border-radius: 24px; font-weight: 600; }
 dialog button.main { background: var(--gold); color: #1a1a1a; }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
 </head>
 <body>
@@ -364,6 +374,7 @@ const clock = s => (s >= 3600 ? (s / 3600 | 0) + ':' + String((s / 60 | 0) % 60)
 
 const cells = [...Array(81).keys()].map(c => {
   const b = document.createElement('button');
+  b.innerHTML = '<div class="disc"></div>';
   b.onclick = () => tapCell(c);
   $('board').append(b);
   return b;
@@ -392,7 +403,7 @@ function render() {
       inner = `<div class="notes${rows.length > 2 ? ' small' : ''}">` + rows.map(k =>
         '<div>' + rest.splice(0, k).map(d => `<i${d === sel ? ' class="on"' : ''}>${d}</i>`).join('') + '</div>').join('') + '</div>';
     }
-    el.innerHTML = `<div class="disc">${inner}</div>`;
+    el.firstChild.innerHTML = inner;
     el.setAttribute('aria-label', `Række ${(c / 9 | 0) + 1}, kolonne ${c % 9 + 1}: ` + (v ? v + (wrong.has(c) ? ', forkert' : '') : list.length ? 'noter ' + list.join(' ') : 'tom'));
   });
   for (const [d, el] of keys) {

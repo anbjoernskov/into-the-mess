@@ -2,7 +2,7 @@
 <html lang="da">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1a1a1a">
 <meta name="color-scheme" content="dark">
@@ -268,7 +268,8 @@ function save() {
   if (!S) return;
   const head = [1, Date.now(), S.level, S.time, S.won ? 1 : 0, S.given.join(''), pack()].join('.');
   try { localStorage.setItem(KEY, head + '.' + S.undo.join(',')); storageOk = true; } catch { storageOk = false; }
-  try { history.replaceState(null, '', '#' + head); hashOk = true; } catch { hashOk = false; }
+  // Adressen bruges kun som reserve, når localStorage er blokeret.
+  try { history.replaceState(null, '', storageOk ? location.pathname + location.search : '#' + head); hashOk = true; } catch { hashOk = false; }
 }
 function parseSave(s) {
   const p = (s || '').split('.'), state = /^[0-9]{81}[0-9a-z]{162}$/;
@@ -466,6 +467,12 @@ setInterval(() => {
 }, 1000);
 document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
 addEventListener('pagehide', save);
+
+if (location.protocol.startsWith('http')) {
+  for (const [rel, href] of [['manifest', 'manifest.webmanifest'], ['icon', 'icon-192.png']])
+    document.head.append(Object.assign(document.createElement('link'), { rel, href }));
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 
 (async () => {
   if (load()) { render(); save(); } else await newGame(0);

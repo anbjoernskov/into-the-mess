@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1a1a1a">
+<meta name="theme-color" content="#141c28">
 <meta name="color-scheme" content="dark">
 <title>Sudoku</title>
 <style>
 :root {
-  --bg: #1a1a1a; --given-bg: #2e2e2e; --given: #a9a9a9; --own: #fff;
-  --gold: #a39460; --gold-mid: #8f8256; --gold-dark: #5f5535; --dim: #a0a0a0;
-  --bad: #c0392b;
+  --bg: #141c28; --given-bg: #25324a; --given: #a9b7cb; --own: #fff; --line: #222d3e;
+  --accent: #74b8af; --accent-mid: #5fa39b; --accent-dark: #2a5f60; --dim: #9dabbf;
+  --bad: #c0392b; --round: 28%;
   --in: .28s cubic-bezier(.34, 1.56, .64, 1); --out: .18s ease-in;
   --board: min(100vw - 12px, 56dvh, 600px);
   --cell: calc(var(--board) / 9);
@@ -36,53 +36,53 @@ header button:disabled { opacity: .2; }
 
 #board { width: var(--board); height: var(--board); flex: none; display: grid; grid-template: repeat(9, 1fr) / repeat(9, 1fr); transition: opacity .2s; }
 .busy #board { opacity: .25; }
-.cell { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; border: 0 solid #292929; border-width: 0 1px 1px 0; }
+.cell { position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; border: 0 solid var(--line); border-width: 0 1px 1px 0; }
 .cell:nth-child(9n) { border-right: 0; }
 .cell:nth-child(n+73) { border-bottom: 0; }
-.cell:nth-child(9n+3), .cell:nth-child(9n+6) { border-right-color: var(--gold); }
-.cell:nth-child(n+19):nth-child(-n+27), .cell:nth-child(n+46):nth-child(-n+54) { border-bottom-color: var(--gold); }
-.disc { width: calc(var(--cell) * .88); height: calc(var(--cell) * .88); border-radius: 50%; display: grid; place-items: center;
+.cell:nth-child(9n+3), .cell:nth-child(9n+6) { border-right-color: var(--accent); }
+.cell:nth-child(n+19):nth-child(-n+27), .cell:nth-child(n+46):nth-child(-n+54) { border-bottom-color: var(--accent); }
+.disc { width: calc(var(--cell) * .88); height: calc(var(--cell) * .88); display: grid; place-items: center;
   font-size: calc(var(--cell) * .58); font-weight: 500; line-height: 1; color: var(--own); }
-/* Cirklerne: ::before er den faste grå, ::after er highlight/fejl ovenpå. */
+/* Brikkerne: ::before er den faste grå, ::after er highlight/fejl ovenpå. */
 .disc, .key { isolation: isolate; transition: color .15s; }
 .disc { position: relative; }
-.disc::before, .disc::after, .key::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; transform: scale(0); opacity: 0;
+.disc::before, .disc::after, .key::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: var(--round); transform: scale(0); opacity: 0;
   transition: transform var(--out), opacity var(--out), background-color .18s; }
 .disc::before { background: var(--given-bg); }
-.disc::after { background: var(--gold-dark); }
-.key::before { inset: -1px; background: var(--gold); }
-.given .disc::after { background: var(--gold-mid); }
+.disc::after { background: var(--accent-dark); }
+.key::before { inset: -1px; background: var(--accent); }
+.given .disc::after { background: var(--accent-mid); }
 .wrong .disc::after { background: var(--bad); }
 .given .disc::before, .hl .disc::after, .wrong .disc::after, .key.sel::before { transform: none; opacity: 1; transition: transform var(--in), opacity .1s, background-color .18s; }
 .given .disc { color: var(--given); }
-.hl.given .disc { color: #111; }
-.notes { display: grid; justify-items: center; font-size: calc(var(--cell) * .29); font-weight: 500; line-height: 1; color: #cfcfcf; }
+.hl.given .disc { color: #0b111a; }
+.notes { display: grid; justify-items: center; font-size: calc(var(--cell) * .29); font-weight: 500; line-height: 1; color: #c8d2e0; }
 .notes.small { font-size: calc(var(--cell) * .25); }
 .notes div { display: flex; }
 .notes i { font-style: normal; width: .82em; text-align: center; }
 .notes .on { color: #fff; font-weight: 800; }
 
 #pad { flex: 1 1 0; min-height: 0; width: var(--board); display: grid; grid-template: repeat(2, auto) / repeat(5, auto); justify-content: space-between; align-content: center; row-gap: 12px; }
-.key { --k: min(calc(var(--board) / 5.9), 11dvh, 84px); width: var(--k); height: var(--k); border: 1px solid #4a4a4a; border-radius: 50%; position: relative; display: grid; place-items: center;
+.key { --k: min(calc(var(--board) / 5.9), 11dvh, 84px); width: var(--k); height: var(--k); border: 1px solid #3a4961; border-radius: var(--round); position: relative; display: grid; place-items: center;
   font-size: calc(var(--k) * .5); font-weight: 700; line-height: 1; }
 .key small { position: absolute; bottom: 9%; font-size: calc(var(--k) * .2); font-weight: 500; }
 .key.done { opacity: .4; }
-.key.sel { color: #1a1a1a; opacity: 1; }
+.key.sel { color: #101722; opacity: 1; }
 
-footer { width: var(--board); display: flex; justify-content: space-between; align-items: center; flex: none; padding: 6px 0 14px; }
-footer button { height: 52px; min-width: 52px; display: grid; place-items: center; border-radius: 26px; transition: background-color .2s ease-out, color .2s; }
-#pencil { width: 88px; touch-action: none; }
-#pencil[aria-pressed=true] { background: var(--gold); color: #1a1a1a; }
-#auto { font-size: 15px; font-weight: 700; }
+footer { width: var(--board); display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; flex: none; padding: 4px 0 12px; }
+footer button { height: 54px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 500; border-radius: 14px; transition: background-color .2s ease-out, color .2s; }
+footer svg { width: 24px; height: 24px; }
+#pencil { touch-action: none; }
+#pencil[aria-pressed=true] { background: var(--accent); color: #101722; }
 #undo:disabled { opacity: .3; }
 
-#toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: 88vw; background: #ececec; color: #1a1a1a; border-radius: 20px; padding: 10px 18px; font-size: 14px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); width: max-content; max-width: 88vw; background: #ececec; color: #101722; border-radius: 20px; padding: 10px 18px; font-size: 14px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
 #toast.show { opacity: 1; }
-dialog { margin: auto; border: 0; border-radius: 20px; background: #2b2b2b; color: #eee; padding: 22px; width: min(320px, 86vw); }
+dialog { margin: auto; border: 0; border-radius: 20px; background: #202b3d; color: #eee; padding: 22px; width: min(320px, 86vw); }
 dialog::backdrop { background: #000a; }
 dialog p { font-size: 17px; line-height: 1.4; margin-bottom: 16px; }
 dialog button { display: block; width: 100%; min-height: 48px; border-radius: 24px; font-weight: 600; }
-dialog button.main { background: var(--gold); color: #1a1a1a; }
+dialog button.main { background: var(--accent); color: #101722; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
 </head>
@@ -95,11 +95,11 @@ dialog button.main { background: var(--gold); color: #1a1a1a; }
 <main id="board"></main>
 <section id="pad" aria-label="Tal"></section>
 <footer>
-  <button id="restart" aria-label="Start forfra eller nyt spil"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg></button>
-  <button id="check" aria-label="Tjek for fejl"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></button>
-  <button id="pencil" aria-label="Noter" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg></button>
-  <button id="auto" aria-label="Udfyld alle noter">Auto</button>
-  <button id="undo" aria-label="Fortryd"><svg viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62A8 8 0 0 1 20.1 16l2.37-.78A10.5 10.5 0 0 0 12.5 8z"/></svg></button>
+  <button id="undo"><svg viewBox="0 0 24 24"><path d="M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62A8 8 0 0 1 20.1 16l2.37-.78A10.5 10.5 0 0 0 12.5 8z"/></svg>Fortryd</button>
+  <button id="pencil" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.8 9.94l-3.75-3.75zM20.7 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>Noter</button>
+  <button id="auto" aria-label="Auto: udfyld alle noter"><svg viewBox="0 0 24 24"><path d="M4 4h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 10h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4zM4 16h4v4H4zm6 0h4v4h-4zm6 0h4v4h-4z"/></svg>Auto</button>
+  <button id="check" aria-label="Tjek for fejl"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Tjek</button>
+  <button id="restart" aria-label="Nyt spil eller start forfra"><svg viewBox="0 0 24 24"><path d="M17.65 6.35A8 8 0 1 0 19.73 14h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>Nyt</button>
 </footer>
 <div id="toast" role="status"></div>
 <dialog id="dlg"><p></p><div></div></dialog>
@@ -326,7 +326,7 @@ function tapCell(c) {
   if (full && S.vals.every((x, i) => x === S.solution[i])) S.won = true;
   render(); save();
   if (S.won) ask(`Løst! ${LEVELS[S.level]} på ${clock(S.time)}.`, [['Nyt spil', () => newGame(S.level)], ['Luk']]);
-  else if (full) toast('Pladen er fuld, men noget er forkert. Brug fluebenet.');
+  else if (full) toast('Pladen er fuld, men noget er forkert. Brug Tjek.');
 }
 function autoNotes() {
   if (busy || !S || S.won) return;

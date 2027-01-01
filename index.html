@@ -31,8 +31,10 @@ svg { width: 28px; height: 28px; fill: currentColor; display: block; }
 header { width: var(--board); display: flex; align-items: center; justify-content: space-between; flex: none; padding: 4px 0; }
 header button { width: 48px; height: 48px; display: grid; place-items: center; }
 header button:disabled { opacity: .2; }
-#level { font-size: 16px; text-align: center; }
-#time { font-size: 13px; text-align: center; color: var(--dim); margin-top: 4px; font-variant-numeric: tabular-nums; }
+header #best { width: auto; display: flex; align-items: center; gap: 10px; padding: 0 14px; border-radius: 14px; }
+#best svg { width: 20px; height: 20px; color: var(--accent); }
+#level { display: block; font-size: 16px; text-align: left; }
+#time { display: block; font-size: 13px; text-align: left; color: var(--dim); margin-top: 3px; font-variant-numeric: tabular-nums; }
 
 #board { width: var(--board); height: var(--board); flex: none; display: grid; grid-template: repeat(9, 1fr) / repeat(9, 1fr); transition: opacity .2s; }
 .busy #board { opacity: .25; }
@@ -84,13 +86,23 @@ dialog::backdrop { background: #000a; }
 dialog p { font-size: 17px; line-height: 1.4; margin-bottom: 16px; }
 dialog button { display: block; width: 100%; min-height: 48px; border-radius: 24px; font-weight: 600; }
 dialog button.main { background: var(--accent); color: #101722; }
+#scores h2 { font-size: 19px; font-weight: 600; margin-bottom: 14px; }
+#tabs { display: grid; grid-template-columns: repeat(4, auto); gap: 4px; margin-bottom: 12px; }
+#tabs button { min-height: 44px; border-radius: 12px; font-size: 14px; font-weight: 500; color: var(--dim); }
+#tabs [aria-pressed=true] { background: var(--accent-dark); color: #fff; }
+#list { list-style: none; padding: 0; min-height: 200px; margin-bottom: 14px; }
+#list li { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; height: 40px; padding: 0 10px; border-radius: 12px; font-size: 17px; font-variant-numeric: tabular-nums; }
+#list li :first-child, #list li :last-child { color: var(--dim); font-size: 14px; }
+#list li.new { background: var(--accent-mid); }
+#list li.new * { color: #0b111a; font-weight: 600; }
+#list p { font-size: 15px; color: var(--dim); padding: 10px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
   <button id="prev" aria-label="Lettere niveau"><svg viewBox="0 0 24 24"><path d="M15.4 7.4 14 6l-6 6 6 6 1.4-1.4L10.8 12z"/></svg></button>
-  <div><div id="level"></div><div id="time"></div></div>
+  <button id="best" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 5h-2V3H7v2H5a2 2 0 0 0-2 2v1a5 5 0 0 0 4.39 4.95A5 5 0 0 0 11 15.9V19H7v2h10v-2h-4v-3.1a5 5 0 0 0 3.61-2.95A5 5 0 0 0 21 8V7a2 2 0 0 0-2-2zM5 8V7h2v3.82A3 3 0 0 1 5 8zm14 0a3 3 0 0 1-2 2.82V7h2z"/></svg><span><span id="level"></span><span id="time"></span></span></button>
   <button id="next" aria-label="Sværere niveau"><svg viewBox="0 0 24 24"><path d="M8.6 16.6 10 18l6-6-6-6-1.4 1.4 4.6 4.6z"/></svg></button>
 </header>
 <main id="board"></main>
@@ -104,6 +116,7 @@ dialog button.main { background: var(--accent); color: #101722; }
 </footer>
 <div id="toast" role="status"></div>
 <dialog id="dlg"><p></p><div></div></dialog>
+<dialog id="scores" aria-labelledby="scores-title"><h2 id="scores-title">Bedste tider</h2><div id="tabs"></div><ol id="list"></ol><button id="scores-close" class="main">Luk</button></dialog>
 
 <script>
 'use strict';
@@ -258,7 +271,7 @@ async function generate(level, budget = 6000) {
 }
 
 /* ---------- Spiltilstand ---------- */
-let S = null;            // { given, solution, level, vals, notes, time, won, undo }
+let S = null;            // { given, solution, level, vals, notes, time, won, replay, undo }
 let sel = 1;             // valgt tal; 0 = slet
 let noteMode = false, busy = false, wrong = new Set();
 const $ = id => document.getElementById(id);
@@ -277,18 +290,18 @@ const KEY = 'sudoku-spil';
 let storageOk = true, hashOk = true;
 function save() {
   if (!S) return;
-  const head = [1, Date.now(), S.level, S.time, S.won ? 1 : 0, S.given.join(''), pack()].join('.');
+  const head = [1, Date.now(), S.level, S.time, (S.won ? 1 : 0) + (S.replay ? 2 : 0), S.given.join(''), pack()].join('.');
   try { localStorage.setItem(KEY, head + '.' + S.undo.join(',')); storageOk = true; } catch { storageOk = false; }
   // Adressen bruges kun som reserve, når localStorage er blokeret.
   try { history.replaceState(null, '', storageOk ? location.pathname + location.search : '#' + head); hashOk = true; } catch { hashOk = false; }
 }
 function parseSave(s) {
   const p = (s || '').split('.'), state = /^[0-9]{81}[0-9a-z]{162}$/;
-  if (p[0] !== '1' || !/^[0-3]$/.test(p[2]) || !/^\d+$/.test(p[1]) || !/^\d+$/.test(p[3]) || !/^\d{81}$/.test(p[5]) || !state.test(p[6])) return null;
+  if (p[0] !== '1' || !/^[0-3]$/.test(p[2]) || !/^\d+$/.test(p[1]) || !/^\d+$/.test(p[3]) || !/^[0-3]$/.test(p[4]) || !/^\d{81}$/.test(p[5]) || !state.test(p[6])) return null;
   const given = [...p[5]].map(Number), sol = solve(given, 2);
   const fits = x => state.test(x) && given.every((v, i) => !v || v === +x[i]) && unpackNotes(x.slice(81)).every(m => m <= ALL);
   if (sol.count !== 1 || !fits(p[6])) return null;
-  return { at: +p[1], data: p[6], game: { given, solution: sol.grid, level: +p[2], time: +p[3], won: p[4] === '1', undo: (p[7] || '').split(',').filter(fits) } };
+  return { at: +p[1], data: p[6], game: { given, solution: sol.grid, level: +p[2], time: +p[3], won: !!(p[4] & 1), replay: !!(p[4] & 2), undo: (p[7] || '').split(',').filter(fits) } };
 }
 function load() {
   let a = null;
@@ -326,7 +339,11 @@ function tapCell(c) {
   const full = S.vals.every(Boolean);
   if (full && S.vals.every((x, i) => x === S.solution[i])) S.won = true;
   render(); save();
-  if (S.won) ask(`Løst! ${LEVELS[S.level]} på ${clock(S.time)}.`, [['Nyt spil', () => newGame(S.level)], ['Luk']]);
+  if (S.won) {
+    const rank = S.replay ? 0 : addScore(S.level, S.time);
+    const extra = S.replay ? ' Pladen var løst før, så tiden tæller ikke med.' : rank === 1 ? ' Ny rekord!' : rank ? ` Det er din ${rank}. bedste tid.` : '';
+    ask(`Løst! ${LEVELS[S.level]} på ${clock(S.time)}.${extra}`, [['Nyt spil', () => newGame(S.level)], ['Bedste tider', () => showScores(S.level, rank)], ['Luk']]);
+  }
   else if (full) toast('Pladen er fuld, men noget er forkert. Brug Tjek.');
 }
 function autoNotes() {
@@ -348,7 +365,7 @@ function check() {
   toast(wrong.size ? (wrong.size === 1 ? '1 tal er forkert' : wrong.size + ' tal er forkerte') : 'Ingen fejl');
 }
 function restart() {
-  S.vals = S.given.slice(); S.notes = Array(81).fill(0); S.undo = []; S.time = 0; S.won = false;
+  S.vals = S.given.slice(); S.notes = Array(81).fill(0); S.undo = []; S.time = 0; S.replay = S.replay || S.won; S.won = false;
   wrong.clear(); render(); save();
 }
 async function newGame(level) {
@@ -357,7 +374,7 @@ async function newGame(level) {
   $('level').textContent = LEVELS[level]; $('time').textContent = 'Laver spil …';
   await new Promise(r => setTimeout(r, 30));
   const p = await generate(level);
-  S = { ...p, vals: p.given.slice(), notes: Array(81).fill(0), time: 0, won: false, undo: [] };
+  S = { ...p, vals: p.given.slice(), notes: Array(81).fill(0), time: 0, won: false, replay: false, undo: [] };
   wrong.clear(); busy = false; document.body.classList.remove('busy');
   render(); save();
   if (p.level !== level) toast(`Fandt ikke en plade på niveau ${LEVELS[level]} i tide. Denne er ${LEVELS[p.level]}.`);
@@ -368,6 +385,43 @@ function changeLevel(step) {
   if (!LEVELS[l]) return;
   if (started()) ask(`Start et nyt spil på niveau ${LEVELS[l]}? Det nuværende spil går tabt.`, [['Nyt spil', () => newGame(l)], ['Annuller']]);
   else newGame(l);
+}
+
+/* ---------- Bedste tider: { niveau: [[sekunder, tidspunkt], ...] } ---------- */
+const SCORE_KEY = 'sudoku-tider', TOP = 5;
+let scores = [[], [], [], []];
+function loadScores() {
+  try {
+    const d = JSON.parse(localStorage.getItem(SCORE_KEY));
+    if (Array.isArray(d)) scores = LEVELS.map((_, l) => (Array.isArray(d[l]) ? d[l] : [])
+      .filter(e => Array.isArray(e) && e.length === 2 && e.every(n => Number.isSafeInteger(n) && n >= 0))
+      .sort((a, b) => a[0] - b[0]).slice(0, TOP));
+  } catch { /* blokeret eller ødelagt: behold listen i hukommelsen */ }
+}
+/* Returnerer placeringen (1-5), eller 0 hvis tiden ikke kom på listen. */
+function addScore(level, time) {
+  loadScores();
+  const at = scores[level].filter(e => e[0] <= time).length;
+  if (at >= TOP) return 0;
+  scores[level].splice(at, 0, [time, Date.now()]);
+  scores[level].length = Math.min(scores[level].length, TOP);
+  try { localStorage.setItem(SCORE_KEY, JSON.stringify(scores)); } catch { /* vises kun til fanen lukkes */ }
+  return at + 1;
+}
+function showScores(level, mark = 0) {
+  loadScores();
+  $('tabs').replaceChildren(...LEVELS.map((name, l) => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.setAttribute('aria-pressed', l === level);
+    b.onclick = () => { showScores(l); $('tabs').children[l].focus({ focusVisible: false }); };
+    return b;
+  }));
+  const day = new Intl.DateTimeFormat('da', { day: 'numeric', month: 'short', year: 'numeric' });
+  $('list').innerHTML = scores[level].map(([t, at], i) =>
+    `<li${i + 1 === mark ? ' class="new"' : ''}><span>${i + 1}</span><span>${clock(t)}</span><span>${day.format(at)}</span></li>`).join('')
+    || '<li style="display:block;height:auto;padding:0"><p>Ingen tider endnu. Løs en plade, så kommer den på listen.</p></li>';
+  if (!$('scores').open) $('scores').showModal();
 }
 
 /* ---------- Visning ---------- */
@@ -418,6 +472,7 @@ function render() {
   $('undo').disabled = !S.undo.length || S.won;
   $('level').textContent = LEVELS[S.level];
   $('time').textContent = clock(S.time);
+  $('best').setAttribute('aria-label', `${LEVELS[S.level]}. Vis bedste tider`);
   $('prev').disabled = S.level === 0;
   $('next').disabled = S.level === 3;
 }
@@ -444,6 +499,8 @@ function toggleNotes() { noteMode = !noteMode; render(); }
 $('prev').onclick = () => changeLevel(-1);
 $('next').onclick = () => changeLevel(1);
 $('check').onclick = check;
+$('best').onclick = () => { if (!busy && S) showScores(S.level); };
+$('scores-close').onclick = () => $('scores').close();
 $('undo').onclick = undo;
 $('auto').onclick = autoNotes;
 $('restart').onclick = () => { if (!busy && S) ask('Hvad vil du?', [['Nyt spil', () => newGame(S.level)], ['Start denne forfra', restart], ['Annuller']]); };
@@ -456,7 +513,7 @@ $('pencil').oncontextmenu = e => e.preventDefault();
 $('pencil').onclick = () => { if (held) held = false; else toggleNotes(); };
 
 addEventListener('keydown', e => {
-  if ($('dlg').open || e.altKey) return;
+  if (document.querySelector('dialog[open]') || e.altKey) return;
   const k = e.key.toLowerCase();
   if (e.ctrlKey || e.metaKey) { if (k === 'z') { e.preventDefault(); undo(); } return; }
   const move = { arrowup: -9, arrowdown: 9, arrowleft: -1, arrowright: 1 }[k];
@@ -472,7 +529,7 @@ addEventListener('keydown', e => {
 });
 
 setInterval(() => {
-  if (!S || busy || S.won || document.hidden || $('dlg').open) return;
+  if (!S || busy || S.won || document.hidden || document.querySelector('dialog[open]')) return;
   S.time++;
   $('time').textContent = clock(S.time);
   if (S.time % 10 === 0) save();
